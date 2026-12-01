@@ -1,0 +1,74 @@
+name: WTJ Instagram Collection
+
+on:
+  push:
+    branches: [instagram-wtj-collection]
+    paths:
+      - 'instagram_collection/**'
+      - '.github/workflows/instagram-wtj.yml'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Add verified posts (unchecked is a read-only preview)
+        type: boolean
+        default: false
+      limit:
+        description: Maximum posts for a manual live run
+        type: choice
+        options: ['1', '5', '10']
+        default: '1'
+  schedule:
+    # Match the existing WTJ Spotify sync cadence in Calgary time.
+    - cron: '0 1,13 * * *'
+      timezone: 'America/Edmonton'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: instagram-wtj-collection
+  cancel-in-progress: false
+
+jobs:
+  offline-tests:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test collection safety rules without Instagram or Spotify
+        run: python -m unittest discover -s instagram_collection/tests -p 'test_*.py' -v
+
+  instagram-sync:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.IG_WTJ_ENABLED == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: instagram-wtj-collection
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated Instagram dependency
+        run: python -m pip install -r instagram_collection/requirements.txt
+      - name: Preview or update the Instagram collection
+        env:
+          INSTAGRAM_SESSION_B64: ${{ secrets.INSTAGRAM_SESSION_B64 }}
+          EVENT_NAME: ${{ github.event_name }}
+          APPLY_REQUESTED: ${{ inputs.apply }}
+          APPLY_LIMIT: ${{ inputs.limit }}
+        shell: bash
+        run: |
+          if [[ "$EVENT_NAME" == 'schedule' ]]; then
+            python instagram_collection/runner.py --apply --limit 10
+          elif [[ "$APPLY_REQUESTED" == 'true' ]]; then
+            python instagram_collection/runner.py --apply --limit "$APPLY_LIMIT"
+          else
+            python instagram_collection/runner.py
+          fi
