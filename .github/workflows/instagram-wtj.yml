@@ -42,6 +42,16 @@ jobs:
           python-version: '3.12'
       - name: Test collection safety rules without Instagram or Spotify
         run: python -m unittest discover -s instagram_collection/tests -p 'test_*.py' -v
+      - name: Check the Instagram library can be imported
+        run: |
+          python -m pip install -r instagram_collection/requirements.txt
+          python - <<'PY'
+          from instagrapi import Client
+          from instagrapi.exceptions import TwoFactorRequired
+          from instagrapi.extractors import extract_media_v1
+          assert callable(Client.media_save) and callable(extract_media_v1)
+          assert issubclass(TwoFactorRequired, Exception)
+          PY
 
   instagram-sync:
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.IG_WTJ_ENABLED == 'true') }}
