@@ -1,15 +1,15 @@
-name: WTJ Instagram Collection
+name: WTJ Instagram Collections
 
 on:
   push:
-    branches: [instagram-wtj-collection]
+    branches: [main, instagram-wtj-two-collections]
     paths:
       - 'instagram_collection/**'
       - '.github/workflows/instagram-wtj.yml'
   workflow_dispatch:
     inputs:
       apply:
-        description: Add verified posts (unchecked is a read-only preview)
+        description: Add verified posts to both collections (unchecked is a read-only preview)
         type: boolean
         default: false
       limit:
@@ -18,20 +18,20 @@ on:
         options: ['1', '5', '10']
         default: '1'
   schedule:
-    # Match the existing WTJ Spotify sync cadence in Calgary time.
-    - cron: '0 1,13 * * *'
+    # Stagger Instagram away from the WTJ Spotify schedule in Calgary time.
+    - cron: '17 9,21 * * *'
       timezone: 'America/Edmonton'
 
 permissions:
   contents: read
 
 concurrency:
-  group: instagram-wtj-collection
+  group: instagram-wtj-two-collections
   cancel-in-progress: false
 
 jobs:
   offline-tests:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/instagram-wtj-two-collections'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,20 +54,20 @@ jobs:
           PY
 
   instagram-sync:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.IG_WTJ_ENABLED == 'true') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'schedule' && vars.IG_WTJ_TWO_COLLECTIONS_ENABLED == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: instagram-wtj-collection
+          ref: instagram-wtj-two-collections
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install isolated Instagram dependency
         run: python -m pip install -r instagram_collection/requirements.txt
-      - name: Preview or update the Instagram collection
+      - name: Preview or update both Instagram collections
         env:
           INSTAGRAM_SESSION_B64: ${{ secrets.INSTAGRAM_SESSION_B64 }}
           EVENT_NAME: ${{ github.event_name }}
