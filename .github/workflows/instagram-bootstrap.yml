@@ -1,0 +1,70 @@
+name: WTJ Instagram Connection Setup
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Instagram session setup {0}', inputs.request_id) || 'Instagram connection check' }}
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/instagram-bootstrap.yml']
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: Random one-time setup identifier
+        required: true
+        type: string
+      public_key:
+        description: One-time encryption public key
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: instagram-wtj-two-collections
+  cancel-in-progress: false
+
+jobs:
+  network-check:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: instagram-wtj-two-collections
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the Instagram dependency
+        run: python -m pip install -r instagram_collection/requirements.txt
+      - name: Check Instagram connection without signing in
+        run: python instagram_collection/diagnose_connection.py
+
+  bootstrap:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: instagram-wtj-two-collections
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the Instagram dependency
+        run: python -m pip install -r instagram_collection/requirements.txt
+      - name: Connect once and encrypt the session
+        env:
+          IG_BOOTSTRAP_PASSWORD: ${{ secrets.IG_WTJ_BOOTSTRAP_PASSWORD_202612 }}
+          IG_BOOTSTRAP_CODE: ${{ secrets.IG_WTJ_BOOTSTRAP_CODE_202612 }}
+          IG_BOOTSTRAP_PUBLIC_KEY: ${{ inputs.public_key }}
+        run: python instagram_collection/cloud_bootstrap.py
+      - name: Save only the encrypted session for one day
+        uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-instagram-session
+          path: private-bootstrap/session.enc.json
+          if-no-files-found: error
+          retention-days: 1
