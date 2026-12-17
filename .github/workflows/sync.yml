@@ -13,9 +13,10 @@ on:
         default: false
   schedule:
     # Read-only check of latest episodes; followed by a sync one hour later.
-    - cron: '0 0,12 * * *'
+    # Off top-of-the-hour (:00) to avoid GitHub cron backlog and staggered from other repos.
+    - cron: '17 0,12 * * *'
       timezone: "America/Edmonton"
-    - cron: '0 1,13 * * *'
+    - cron: '17 1,13 * * *'
       timezone: "America/Edmonton"
   push:
     branches: [main]
@@ -55,8 +56,8 @@ jobs:
           SCHEDULE_CRON: ${{ github.event.schedule }}
         run: |
           case "$EVENT_NAME|$SCHEDULE_CRON" in
-            'schedule|0 0,12 * * *') phase=check ;;
-            'schedule|0 1,13 * * *') phase=sync ;;
+            'schedule|17 0,12 * * *') phase=check ;;
+            'schedule|17 1,13 * * *') phase=sync ;;
             'workflow_dispatch|') phase=sync ;;
             'push|') phase=preflight ;;
             *) echo 'Unexpected schedule; refusing to access Spotify.' >&2; exit 1 ;;
