@@ -10,7 +10,7 @@ Automatically checks episodes of [What's The Juice?](https://open.spotify.com/sh
 - Adds episodes only if Spotify explicitly reports `resume_point.fully_played` as `false` and the episode is not in the playlist.
 - Skips episodes with **unknown playback state**. If Spotify omits `resume_point`, the episode is not automatically added or removed.
 - Removes only episodes of this show that Spotify explicitly reports as fully played. Other playlist items are left alone. Adds and removes in batches of at most 100.
-- Checks approximately every 15 minutes using GitHub Actions; scheduled jobs may be delayed.
+- Runs twice daily in Calgary time (`America/Edmonton`) via GitHub Actions (`.github/workflows/sync.yml`): **12:17 AM & 12:17 PM** lightweight read-only check, followed by **1:17 AM & 1:17 PM** live sync and newest-first sort (scheduled jobs may be delayed).
 
 ## One-time authorization: run on a computer once
 
